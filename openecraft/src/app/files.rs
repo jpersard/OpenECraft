@@ -8,7 +8,7 @@ use openecraft_ui::part_editor as pe;
 /// What an export or import on another thread brings back.
 pub(super) enum Done {
     /// The file name, the file type (title and extension) and the content.
-    Export { name: String, title: String, extension: String, out: Result<Vec<u8>, String> },
+    Export { name: String, title: String, extension: String, out: Result<(Vec<u8>, Vec<openecraft_api::Changed>), String> },
     /// A model file read for the part it was chosen for.
     Model { name: String, model: Result<pe::Model, String> },
     /// Parts read from a parts file; `merge`: EPLAN data (EDZ, parts XML, enclosure
@@ -343,8 +343,19 @@ impl App {
                     (e.run)(&snapshot.prj, &an, &Args(&args))
                 }
             };
-            Done::Export { name, title, extension, out: out.map(|o| o.into_bytes()) }
+            Done::Export { name, title, extension, out: out.map(|o| (o.content.into_bytes(), o.changed)) }
         }));
+    }
+
+    /// Says which names an export had to change for its target, after the message of the
+    /// saved file; the names are listed on hover.
+    pub(super) fn notify_changed_names(&mut self, ctx: &egui::Context, changed: &[openecraft_api::Changed]) {
+        if changed.is_empty() {
+            return;
+        }
+        let detail = changed.iter().map(|c| format!("{} -> {}", c.from, c.to)).collect::<Vec<_>>().join("\n");
+        let text = tr_fmt!("Names changed because the target does not accept them: {}", changed.len());
+        self.post(ctx, Message { text, detail, level: crate::style::Level::Warning });
     }
 
     /// File name and content of an export, made at once; exporters that take a page get
@@ -379,7 +390,10 @@ impl App {
                 Outcome::Failed(err) => Err(err),
             };
             match done {
-                Ok(Done::Export { name, title, extension, out: Ok(out) }) => self.export_bytes(ctx, name, (&title, &extension), &out),
+                Ok(Done::Export { name, title, extension, out: Ok((out, changed)) }) => {
+                    self.export_bytes(ctx, name, (&title, &extension), &out);
+                    self.notify_changed_names(ctx, &changed);
+                }
                 Ok(Done::Export { out: Err(err), .. }) => self.notify_error(ctx, tr_fmt!("Export failed: {}", err)),
                 Ok(Done::Model { name, model }) => {
                     let msg = match model.and_then(|m| self.parts_ui.assign_model(&name, m, &mut self.parts_db, self.session.prj.legacy_mut())) {
@@ -904,7 +918,7 @@ impl App {
 
 /// Runs the exporter `e` on the project with its texts in `lang` (and an analysis in
 /// that language).
-fn export_in(prj: &Project, reports: Vec<openecraft_api::Report>, e: &openecraft_api::Exporter, lang: &str, args: &Map<String, serde_json::Value>) -> Result<openecraft_api::Export, String> {
+fn export_in(prj: &Project, reports: Vec<openecraft_api::Report>, e: &openecraft_api::Exporter, lang: &str, args: &Map<String, serde_json::Value>) -> Result<openecraft_api::Exported, String> {
     translation::with_language(prj, lang, |prj| {
         let mut an = Analysis::build(prj);
         an.set_reports(reports);

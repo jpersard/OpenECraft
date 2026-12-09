@@ -127,7 +127,8 @@ Layers, bottom up (a module may use its own layer and the layers below):
 
 1. Foundations without dependencies (the crate `openecraft-base`, which `openecraft-core` re-exports module by module, so the paths stay `openecraft_core::geom`; the compiler keeps it free of core): `geom`, `xml`, `zip`, `sexpr` (S-expressions of KiCad's files), `xlsx` (Excel workbooks), `qr`
    (QR codes), `units` (physical units: conversion, parsing, formatting), `raster` (grey images, PNG, morphology), `wallscan` (walls, doors,
-   windows and rooms found in a floor plan on paper; uses `raster`),
+   windows and rooms found in a floor plan on paper; uses `raster`), `charset` (the characters an export target accepts in
+   names, the mapping into them and the list of changed names, roadmap 4.16),
    `ttf` (TrueType reader and
    subsetter for PDF fonts), `params` (typed parameters and
    `Text`), `table` (report tables), `parallel` (work spread over the threads), `format_lang`

@@ -22,7 +22,7 @@ fn every_built_in_export_runs_on_the_demo_project() {
         }
         openecraft_core::params::check(&e.params, &a).unwrap();
         let out = (e.run)(&prj, &an, &Args(&a)).unwrap_or_else(|err| panic!("{}: {err}", e.name));
-        match out {
+        match out.content {
             Export::Binary(b) => assert!(e.binary && !b.is_empty(), "{}", e.name),
             Export::Text(t) => assert!(!e.binary && !t.is_empty(), "{}", e.name),
         }
