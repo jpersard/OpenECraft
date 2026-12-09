@@ -40,6 +40,7 @@ pub mod structure_refs;
 pub mod names;
 pub mod by_device;
 pub mod name_table;
+pub mod foreign_keys;
 pub mod device_ref;
 pub use by_device::ByDevice;
 pub mod subproject;
@@ -127,6 +128,9 @@ pub struct Project {
     /// Source-format records retained by importers for data without a native field.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub import_sources: BTreeMap<String, openecraft_parts::Shared<serde_json::Value>>,
+    /// The IDs other systems gave the objects ([`foreign_keys`]), set by `TypedOp::ForeignKey`.
+    #[serde(default, skip_serializing_if = "foreign_keys::ForeignKeys::is_empty")]
+    pub foreign_keys: foreign_keys::ForeignKeys,
     /// Device level data (article assignment etc.) by device; calls by tag ([`ByDevice`]).
     pub devices: ByDevice<DeviceData>,
     /// Panel layout (enclosures, mounting plates, rails, ducts, devices).
@@ -295,7 +299,7 @@ impl Project {
     /// A copy without its pages, for the queries of the analysis that hold the pages apart.
     /// Lists every field, so a new one is a compile error here until it is copied.
     pub(crate) fn without_pages(&self) -> Project {
-        let Project { format, info, pages: _, sections, parts, import_sources, devices, layout, cables, wire_numbering, potentials, wire_defaults, wire_colors, wire_settings, strips, plugs, plc_cards, plc, revisions, harnesses, symbols, forms, report_blocks, configuration, template, marking, fluid, pct_loops, languages, wiring_marks, mounting_marks, preplanning, structures, page_templates, layers, default_layers, plot_table, workflow, baselines, review, inspection, electrical, grid, property_db, accept_properties_from_macros, field, subprojects, model_options, xref, check_settings, integration, clients, names, stored_names: _, property_rows, simulation, next_id, client, id_floor, symbol_cache, extra } = self;
+        let Project { format, info, pages: _, sections, parts, import_sources, foreign_keys, devices, layout, cables, wire_numbering, potentials, wire_defaults, wire_colors, wire_settings, strips, plugs, plc_cards, plc, revisions, harnesses, symbols, forms, report_blocks, configuration, template, marking, fluid, pct_loops, languages, wiring_marks, mounting_marks, preplanning, structures, page_templates, layers, default_layers, plot_table, workflow, baselines, review, inspection, electrical, grid, property_db, accept_properties_from_macros, field, subprojects, model_options, xref, check_settings, integration, clients, names, stored_names: _, property_rows, simulation, next_id, client, id_floor, symbol_cache, extra } = self;
         Project {
             format: *format,
             info: info.clone(),
@@ -303,6 +307,7 @@ impl Project {
             sections: sections.clone(),
             parts: parts.clone(),
             import_sources: import_sources.clone(),
+            foreign_keys: foreign_keys.clone(),
             devices: devices.clone(),
             layout: layout.clone(),
             cables: cables.clone(),
@@ -371,6 +376,7 @@ impl Default for Project {
             sections: Vec::new(),
             parts: Vec::new(),
             import_sources: BTreeMap::new(),
+            foreign_keys: Default::default(),
             devices: ByDevice::new(),
             layout: Layout::default(),
             cables: Vec::new(),

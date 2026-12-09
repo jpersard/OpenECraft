@@ -69,3 +69,25 @@ fn an_integration_profile_is_a_typed_step_that_undoes() {
     let prj = step(&p, &prj, "set_integration_profile", json!({ "name": "SAP", "connector": "erp", "mapping": { "erp_number": "MATNR" } }), true, &[]);
     step(&p, &prj, "set_integration_profile", json!({ "name": "SAP", "remove": true }), true, &[]);
 }
+
+#[test]
+fn foreign_keys_are_typed_steps_that_undo() {
+    use crate::builtin::step_testing::{setup, step};
+    let (p, prj) = setup();
+    let (a, b) = (prj.pages[0].id, prj.pages[1].id);
+    let prj = step(&p, &prj, "set_foreign_key", json!({ "system": "eplan", "foreign": "P1", "object": a }), true, &[]);
+    assert_eq!(prj.foreign_keys.object("eplan", "P1"), Some(a));
+    // The key moves to another object; the object's own key of the system is replaced.
+    let prj = step(&p, &prj, "set_foreign_key", json!({ "system": "eplan", "foreign": "P1", "object": b }), true, &[]);
+    assert_eq!(prj.foreign_keys.foreign("eplan", b), Some("P1"));
+    let prj = step(&p, &prj, "set_foreign_key", json!({ "system": "eplan", "foreign": "P2", "object": b }), true, &[]);
+    assert_eq!((prj.foreign_keys.object("eplan", "P1"), prj.foreign_keys.object("eplan", "P2")), (None, Some(b)));
+    let mut work = prj.clone();
+    let list = p.command("list_foreign_keys").unwrap().clone();
+    let keys = p.run(&list, &mut work, json!({ "system": "eplan" }).as_object().unwrap()).unwrap();
+    assert_eq!(keys["keys"], json!([{ "system": "eplan", "foreign": "P2", "object": b }]));
+    let set = p.command("set_foreign_key").unwrap().clone();
+    assert!(p.run(&set, &mut work, json!({ "system": "eplan", "foreign": "P3", "object": 999_999_999 }).as_object().unwrap()).is_err(), "no such object");
+    let prj = step(&p, &prj, "remove_foreign_key", json!({ "system": "eplan", "foreign": "P2" }), true, &[]);
+    assert!(prj.foreign_keys.is_empty());
+}

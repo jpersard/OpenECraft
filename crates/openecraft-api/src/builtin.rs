@@ -308,7 +308,7 @@ pub const TYPED: &[&str] = &[
     "set_project_languages", "set_translation", "collect_texts",
     "set_template", "set_template_parameter", "set_template_formula", "remove_template_parameter",
     "set_check", "set_message_level", "accept_message",
-    "set_integration_profile",
+    "set_integration_profile", "list_foreign_keys", "set_foreign_key", "remove_foreign_key",
     "add_rack", "mount_in_rack",
     "add_segment", "set_segment", "remove_segment", "plan_device", "remove_planned_device", "save_segment_template", "apply_segment_template",
     "enclosure_climate", "size_wires",
