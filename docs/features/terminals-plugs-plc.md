@@ -94,6 +94,10 @@ than one wire ends at one clamp of a terminal whose part tells nothing about its
 (a terminal with more connection points, a jumper or a twin ferrule is wanted). The
 symbol *Terminal with four connection points* has two clamps on each side: one wire at
 each, the terminal diagram names both wires of a side.
+**Connection point designations** of a terminal (e.g. `a` / `b`, `a` … `d` on the
+terminal with four connection points) are entered in *Properties › Connection points*
+and drawn at the ends of its leads, placed like those of other symbols; the terminal
+number stays the designation in the reports (#796).
 
 ## Plugs
 
