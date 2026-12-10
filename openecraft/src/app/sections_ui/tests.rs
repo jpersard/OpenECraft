@@ -148,3 +148,41 @@ fn a_new_section_without_a_page_to_go_beside_is_one_at_the_top_level() {
     assert_eq!(sections::get(&session.prj, id).unwrap().parent, 0);
     assert_eq!(session.prj.pages[made.page.unwrap()].section, id);
 }
+
+/// Whole frames of the editor.
+fn frames(app: &mut App, ctx: &egui::Context, n: usize) {
+    let mut frame = eframe::Frame::_new_kittest();
+    for _ in 0..n {
+        ctx.run_ui(screen(), |ui| eframe::App::ui(app, ui, &mut frame)).drop_without_applying_deltas();
+    }
+}
+
+fn screen() -> egui::RawInput {
+    egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400., 900.))), ..Default::default() }
+}
+
+/// #785: Undo of a new section from the ribbon, which runs while the frame is drawn, took away the page shown; the
+/// status bar drawn after the ribbon in the same frame read it and the editor crashed.
+#[test]
+fn undoing_a_new_section_from_the_ribbon_keeps_a_page_to_show() {
+    let ctx = egui::Context::default();
+    let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+    app.replace_project(openecraft_core::sample::demo_project(), None);
+    app.closed = false;
+    app.session.wait_opened(&app.plugins);
+    frames(&mut app, &ctx, 2);
+    let pages = app.session.prj.pages.len();
+    app.run(&ctx, Cmd::NewSection);
+    frames(&mut app, &ctx, 2);
+    assert_eq!((app.session.page, app.session.prj.pages.len()), (pages, pages + 1), "the new page is the last one, shown");
+    ctx.run_ui(screen(), |ui| {
+        app.run(ui.ctx(), Cmd::Undo);
+        egui::Panel::bottom("status").show(ui, |ui| app.status_bar(ui));
+    })
+    .drop_without_applying_deltas();
+    assert_eq!(app.session.prj.pages.len(), pages);
+    assert!(app.session.page < pages);
+    app.run(&ctx, Cmd::Redo);
+    assert_eq!(app.session.prj.pages.len(), pages + 1);
+    frames(&mut app, &ctx, 2);
+}

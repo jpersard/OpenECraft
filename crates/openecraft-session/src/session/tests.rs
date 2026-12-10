@@ -756,6 +756,22 @@ fn edit_commits_one_named_undo_step_from_its_origin() {
     assert_eq!(s.prj.info.name, Project::default().info.name);
 }
 
+#[test]
+fn undo_and_redo_keep_the_page_shown_one_of_the_project() {
+    use openecraft_core::engine::Origin;
+    let mut s = Session::new(demo_project(), None);
+    let pages = s.prj.pages.len();
+    s.edit(Origin::Editor, "add_page", |p| {
+        openecraft_core::ops::add_page(p, PageKind::Schematic, pages);
+    });
+    s.page = pages;
+    s.undo();
+    assert_eq!(s.prj.pages.len(), pages);
+    assert!(s.page < pages, "#785: the page shown was taken away");
+    s.redo();
+    assert!(s.page < s.prj.pages.len());
+}
+
 mod typed {
     use super::*;
     use openecraft_core::engine::{Op, Origin, PropRef, TypedOp, Value};
