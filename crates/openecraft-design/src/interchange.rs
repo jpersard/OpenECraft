@@ -3,8 +3,9 @@
 //! [`propose`] matches each record to an object of the project, first by the foreign key
 //! of the system, then by its key (the device tag), else it is new, and lists what an
 //! import would change ([`Proposal`]); [`apply`] makes the change, which the caller
-//! records as one step. A record that matches more than one object, or an object
-//! another record matched already, is listed as ambiguous, never guessed. Nothing is
+//! records as one step. A record that matches more than one object, or whose tag or
+//! foreign ID another record of the file names already, is listed as ambiguous, never
+//! guessed. Nothing is
 //! deleted: an object the file does not name stays.
 
 use crate::model::{DeviceData, PartRef, Project};
@@ -152,8 +153,8 @@ pub fn propose(prj: &Project, incoming: &Incoming) -> Result<Proposal, String> {
     }
     let keys = &prj.foreign_keys;
     let mut out = Proposal { system: system.to_string(), left_out: incoming.left_out.clone(), ..Default::default() };
-    let mut taken: BTreeSet<u64> = BTreeSet::new();
     let mut tags: BTreeSet<&str> = BTreeSet::new();
+    let mut foreigns: BTreeSet<&str> = BTreeSet::new();
     let tag_of: std::collections::HashMap<u64, &str> = prj.names.iter().map(|(t, id)| (*id, t.as_str())).collect();
     for r in &incoming.records {
         let (key, foreign) = (r.key.trim(), r.foreign.trim());
@@ -170,6 +171,9 @@ pub fn propose(prj: &Project, incoming: &Incoming) -> Result<Proposal, String> {
             ambiguous(&mut row, openecraft_i18n::tr("The record names no device tag").to_string());
         } else if !tags.insert(key) {
             ambiguous(&mut row, openecraft_i18n::tr_fmt!("The file names the device {} more than once", key));
+        } else if !foreign.is_empty() && !foreigns.insert(foreign) {
+            // One ID on two tags: the second would take the key of the first.
+            ambiguous(&mut row, openecraft_i18n::tr_fmt!("The file names the ID {} more than once", foreign));
         } else {
             match (by_foreign, by_key) {
                 // The foreign key names a device that now has another tag: a rename is not guessed.
@@ -198,13 +202,6 @@ pub fn propose(prj: &Project, incoming: &Incoming) -> Result<Proposal, String> {
         }
         if row.object.is_some() {
             row.action = Action::Unchanged;
-        }
-        if let Some(id) = row.object {
-            if !taken.insert(id) {
-                ambiguous(&mut row, openecraft_i18n::tr_fmt!("Another record of the file matched the device {} already", key));
-                row.matched = None;
-                row.records_key = false;
-            }
         }
         if row.action != Action::Ambiguous {
             let now = row.object.map(|_| key).and_then(|t| prj.devices.get(t));

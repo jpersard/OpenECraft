@@ -131,7 +131,6 @@ An option cannot hide all pages	Eine Option kann nicht alle Seiten ausblenden	Un
 Analog input module	Analogeingabebaugruppe	Module d'entrées analogiques	Módulo de entradas analógicas
 Analog output module	Analogausgabebaugruppe	Module de sorties analogiques	Módulo de salidas analógicas
 Analysis	Analyse	Analyse	Análisis
-Another record of the file matched the device {} already	Ein anderer Datensatz der Datei wurde dem Betriebsmittel {} bereits zugeordnet	Un autre enregistrement du fichier a déjà été associé à l'appareil {}	Otro registro del archivo ya se asignó al dispositivo {}
 Another section here has this number	Ein anderer Abschnitt hier hat bereits diese Nummer	Une autre section ici porte déjà ce numéro	Otra sección aquí ya tiene este número
 Antenna outlet	Antennendose	Prise d'antenne	Toma de antena
 Anticlockwise	Linkslauf	Sens antihoraire	Giro a la izquierda
@@ -2329,6 +2328,7 @@ The file is damaged or not a project of Elektroplanung	Die Datei ist beschädigt
 The file is empty	Die Datei ist leer	Le fichier est vide	El archivo está vacío
 The file is from an earlier extraction of subproject {}	Die Datei stammt aus einer früheren Auslagerung von Teilprojekt {}	Le fichier provient d'une extraction antérieure du sous-projet {}	El archivo procede de una extracción anterior del subproyecto {}
 The file is named after client {}, which has no file {}	Die Datei ist nach dem Client {} benannt, der keine Datei {} hat	Le fichier porte le nom du client {}, qui n'a pas de fichier {}	El archivo lleva el nombre del cliente {}, que no tiene archivo {}
+The file names the ID {} more than once	Die Datei nennt die ID {} mehr als einmal	Le fichier nomme l'ID {} plus d'une fois	El archivo nombra el ID {} más de una vez
 The file names the device {} more than once	Die Datei nennt das Betriebsmittel {} mehr als einmal	Le fichier nomme l'appareil {} plus d'une fois	El archivo nombra el dispositivo {} más de una vez
 The fill {} must be one character	Das Füllzeichen {} muss ein einzelnes Zeichen sein	Le remplissage {} doit être un seul caractère	El relleno {} debe ser un solo carácter
 The first column must be Key	Die erste Spalte muss Key sein	La première colonne doit être Key	La primera columna debe ser Key

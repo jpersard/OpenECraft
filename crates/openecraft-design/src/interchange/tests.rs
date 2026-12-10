@@ -76,13 +76,32 @@ fn what_cannot_be_matched_for_sure_is_listed_not_guessed() {
 }
 
 #[test]
-fn a_record_twice_by_foreign_key_is_ambiguous_the_second_time() {
+fn a_tag_named_twice_is_ambiguous_the_second_time() {
     let mut prj = Project::default();
     prj.devices.entry("-K1".into()).or_default();
     prj.sync_device_ids();
     let p = propose(&prj, &incoming(vec![record("", "-K1", &[]), record("", "-K1", &[])])).unwrap();
     assert_eq!(p.rows[1].action, Action::Ambiguous);
     assert!(propose(&prj, &Incoming::default()).is_err(), "a system is needed");
+}
+
+#[test]
+fn a_foreign_id_on_two_tags_is_ambiguous_the_second_time() {
+    let mut prj = Project::default();
+    prj.devices.entry("-K1".into()).or_default();
+    prj.sync_device_ids();
+    // A new device and one found by its tag: the second must not take the key of the first.
+    for file in [vec![record("4711", "-K2", &[]), record("4711", "-K3", &[])], vec![record("4711", "-K1", &[]), record("4711", "-K2", &[])]] {
+        let mut copy = prj.clone();
+        let p = propose(&copy, &incoming(file)).unwrap();
+        assert_eq!((p.rows[1].action, p.rows[1].records_key), (Action::Ambiguous, false), "{p:?}");
+        assert!(!p.rows[1].reason.is_empty());
+        apply(&mut copy, &p);
+        let first = copy.device_id(&p.rows[0].key);
+        assert!(first.is_some());
+        assert_eq!(copy.foreign_keys.object("erp", "4711"), first, "the first record keeps the key");
+        assert!(copy.devices.get(&p.rows[1].key).is_none(), "an ambiguous record adds nothing");
+    }
 }
 
 #[test]
