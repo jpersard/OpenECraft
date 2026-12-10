@@ -272,61 +272,7 @@ pub fn import_preview_pane(session: &mut Session, st: &mut ImportPreviewUi, ui: 
             st.dirty = true;
         }
     }
-    let mut chosen = None;
-    let mut edit = false;
-    ui.horizontal(|ui| {
-        ui.label(tr("Import scheme"));
-        let shown = if st.scheme.is_empty() { tr("(none: columns tag, id, description, part)").to_string() } else { st.scheme.clone() };
-        egui::ComboBox::from_id_salt("import_scheme").selected_text(shown).width(220.0).show_ui(ui, |ui| {
-            if ui.selectable_label(st.scheme.is_empty(), tr("(none: columns tag, id, description, part)")).clicked() {
-                chosen = Some(String::new());
-            }
-            for s in &session.prj.integration.import_schemes {
-                if ui.selectable_label(st.scheme == s.name, &s.name).clicked() {
-                    chosen = Some(s.name.clone());
-                }
-            }
-        });
-        let label = if st.scheme.is_empty() { tr("New scheme…") } else { tr("Edit scheme…") };
-        edit = st.draft.is_none() && ui.button(label).on_hover_text(tr("Which columns of the file hold the device tag, the ID and the fields, and what happens to devices the file no longer names")).clicked();
-    });
-    if let Some(name) = chosen {
-        st.choose_scheme(&name);
-        st.draft = None;
-    }
-    if edit {
-        st.edit_scheme(session);
-    }
-    let columns = st.file_columns();
-    let mut save = false;
-    let mut remove = None;
-    if let Some(draft) = &mut st.draft {
-        match scheme_editor(ui, draft, &columns, session.prj.integration.import_schemes.iter().any(|s| s.name == draft.name)) {
-            Some(SchemeClick::Save) => save = true,
-            Some(SchemeClick::Remove) => remove = Some(draft.name.clone()),
-            Some(SchemeClick::Close) => st.draft = None,
-            None => {}
-        }
-    }
-    if save {
-        match st.save_draft(session) {
-            Ok(msg) => {
-                st.draft = None;
-                out.notice = Some(msg);
-            }
-            Err(e) => out.errors.push(e),
-        }
-    }
-    let removed = remove.is_some();
-    if let Some(name) = remove {
-        match st.remove_scheme(session, &name) {
-            Ok(msg) => out.notice = Some(msg),
-            Err(e) => out.errors.push(e),
-        }
-    }
-    if save || removed {
-        st.refresh(session);
-    }
+    scheme_bar(session, st, ui, &mut out);
     ui.separator();
     match &st.proposal {
         None => {}
@@ -433,6 +379,65 @@ pub fn import_preview_pane(session: &mut Session, st: &mut ImportPreviewUi, ui: 
         st.discard();
     }
     out
+}
+
+/// The choice of the import scheme and its editor; saves and removals go to `out`.
+fn scheme_bar(session: &mut Session, st: &mut ImportPreviewUi, ui: &mut egui::Ui, out: &mut ImportPreviewOut) {
+    let mut chosen = None;
+    let mut edit = false;
+    ui.horizontal(|ui| {
+        ui.label(tr("Import scheme"));
+        let shown = if st.scheme.is_empty() { tr("(none: columns tag, id, description, part)").to_string() } else { st.scheme.clone() };
+        egui::ComboBox::from_id_salt("import_scheme").selected_text(shown).width(220.0).show_ui(ui, |ui| {
+            if ui.selectable_label(st.scheme.is_empty(), tr("(none: columns tag, id, description, part)")).clicked() {
+                chosen = Some(String::new());
+            }
+            for s in &session.prj.integration.import_schemes {
+                if ui.selectable_label(st.scheme == s.name, &s.name).clicked() {
+                    chosen = Some(s.name.clone());
+                }
+            }
+        });
+        let label = if st.scheme.is_empty() { tr("New scheme…") } else { tr("Edit scheme…") };
+        edit = st.draft.is_none() && ui.button(label).on_hover_text(tr("Which columns of the file hold the device tag, the ID and the fields, and what happens to devices the file no longer names")).clicked();
+    });
+    if let Some(name) = chosen {
+        st.choose_scheme(&name);
+        st.draft = None;
+    }
+    if edit {
+        st.edit_scheme(session);
+    }
+    let columns = st.file_columns();
+    let mut save = false;
+    let mut remove = None;
+    if let Some(draft) = &mut st.draft {
+        match scheme_editor(ui, draft, &columns, session.prj.integration.import_schemes.iter().any(|s| s.name == draft.name)) {
+            Some(SchemeClick::Save) => save = true,
+            Some(SchemeClick::Remove) => remove = Some(draft.name.clone()),
+            Some(SchemeClick::Close) => st.draft = None,
+            None => {}
+        }
+    }
+    if save {
+        match st.save_draft(session) {
+            Ok(msg) => {
+                st.draft = None;
+                out.notice = Some(msg);
+            }
+            Err(e) => out.errors.push(e),
+        }
+    }
+    let removed = remove.is_some();
+    if let Some(name) = remove {
+        match st.remove_scheme(session, &name) {
+            Ok(msg) => out.notice = Some(msg),
+            Err(e) => out.errors.push(e),
+        }
+    }
+    if save || removed {
+        st.refresh(session);
+    }
 }
 
 /// A click of the scheme editor.
