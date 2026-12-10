@@ -976,17 +976,7 @@ impl App {
                 ui.separator();
             }
             for (p, t) in importer.params.iter().zip(texts.iter_mut()) {
-                if p.kind == openecraft_api::params::Kind::Bool {
-                    let mut on = t.trim() == "true";
-                    if ui.checkbox(&mut on, text(&p.help)).changed() {
-                        *t = on.to_string();
-                    }
-                } else {
-                    ui.horizontal(|ui| {
-                        ui.label(super::ribbon_ui::humanize(&p.name)).on_hover_text(text(&p.help));
-                        ui.add(egui::TextEdit::singleline(t).hint_text(text(&p.help)).desired_width(320.0));
-                    });
-                }
+                super::plugins_ui::param_row(ui, p, t);
             }
             ui.horizontal(|ui| {
                 run = icons::text_button(ui, Icon::Download, tr("Import")).clicked();

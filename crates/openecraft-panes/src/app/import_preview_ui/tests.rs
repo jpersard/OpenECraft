@@ -65,6 +65,45 @@ fn ambiguous_rows_cannot_be_ticked_and_a_bad_file_says_why() {
 }
 
 #[test]
+fn the_file_is_read_again_only_for_other_parameters() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    let mut reg = openecraft_api::Registry::default();
+    reg.merger("counted_list", "Counted list", &["csv"], device_list().params, move |bytes, a| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        (device_list().run)(bytes, a)
+    });
+    let mut session = Session::new(Project::default(), None);
+    let mut st = ImportPreviewUi::default();
+    st.set_file(reg.mergers.pop().unwrap(), "devices.csv", LIST.as_bytes().to_vec());
+    st.texts[0] = "erp".into();
+    st.refresh(&session);
+    for tag in ["-K1", "-K2"] {
+        edit_copy(&mut session, "set_device", |prj| {
+            prj.devices.entry(tag.into()).or_default();
+            prj.sync_device_ids();
+            Ok(())
+        })
+        .unwrap();
+        st.refresh(&session);
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "an edit of the project only matches the records again");
+    let p = st.proposal.as_ref().unwrap().as_ref().unwrap();
+    assert_eq!(p.rows.iter().find(|r| r.key == "-K1").unwrap().matched, Some(interchange::Matched::Key), "matched against the edited project");
+    st.dirty = true;
+    st.refresh(&session);
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "a parameter committed with the same value reads nothing");
+    st.texts[0] = "plm".into();
+    assert!(st.apply(&mut session).is_err(), "a parameter typed but not read yet");
+    st.dirty = true;
+    st.refresh(&session);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert_eq!(st.proposal.as_ref().unwrap().as_ref().unwrap().system, "plm");
+}
+
+#[test]
 fn discarding_closes_the_preview() {
     let session = Session::new(Project::default(), None);
     let mut st = preview(&session, LIST);

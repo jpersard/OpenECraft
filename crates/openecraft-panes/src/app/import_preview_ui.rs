@@ -1,14 +1,15 @@
 //! Import preview (roadmap 3.22): what importing a file of another system into the open
 //! project would change, row by row with a tick each (`openecraft_core::interchange`);
-//! the ticked rows are applied as one undo step. The proposal is made again when the
-//! project or a parameter of the import changes, so it never shows an older state.
+//! the ticked rows are applied as one undo step. The file is read once per value of the
+//! parameters of the import; when the project changes only the matching is made again,
+//! so the preview never shows an older state.
 
 use super::edit_copy;
 use crate::session::Session;
 use egui::{Color32, RichText};
 use openecraft_api::params::text;
 use openecraft_api::{Args, Merger};
-use openecraft_core::interchange::{self, Action, Proposal, Row};
+use openecraft_core::interchange::{self, Action, Incoming, Proposal, Row};
 use openecraft_i18n::{tr, tr_fmt};
 use openecraft_ui::icons::{self, Icon};
 use std::collections::BTreeSet;
@@ -26,11 +27,15 @@ pub struct ImportPreviewUi {
     pub source: Option<Source>,
     /// The values typed for the parameters of the import, one per parameter.
     pub texts: Vec<String>,
+    /// The records of the file as the import read them with `read_with`, or why it cannot.
+    pub read: Option<Result<Incoming, String>>,
+    /// The parameter texts the file was read with.
+    pub read_with: Vec<String>,
     /// What the import would change, or why the file cannot be read.
     pub proposal: Option<Result<Proposal, String>>,
     /// History revision the proposal was made at.
     pub rev: u64,
-    /// The parameters changed since the proposal was made.
+    /// A parameter was committed (ticked, or its field left) since the file was read.
     pub dirty: bool,
     /// The proposal is the first of the file: its rows are ticked as proposed.
     pub fresh: bool,
@@ -38,6 +43,8 @@ pub struct ImportPreviewUi {
     pub checked: BTreeSet<String>,
     /// Show the rows the import leaves as they are.
     pub show_unchanged: bool,
+    /// Only the rows whose tag or ID contains this.
+    pub filter: String,
 }
 
 /// Whether a row can be ticked: it adds or changes something.
@@ -51,6 +58,16 @@ pub fn action_title(a: Action) -> &'static str {
         Action::Change => tr("Changed"),
         Action::Unchanged => tr("Unchanged"),
         Action::Ambiguous => tr("Ambiguous"),
+    }
+}
+
+/// The order of the groups of rows: what the import adds, changes, cannot match, leaves.
+fn group(a: Action) -> u8 {
+    match a {
+        Action::Add => 0,
+        Action::Change => 1,
+        Action::Ambiguous => 2,
+        Action::Unchanged => 3,
     }
 }
 
@@ -68,6 +85,7 @@ impl ImportPreviewUi {
     pub fn set_file(&mut self, merger: Merger, name: &str, bytes: Vec<u8>) {
         self.texts = merger.params.iter().map(|_| String::new()).collect();
         self.source = Some(Source { merger, name: name.to_string(), bytes });
+        self.read = None;
         self.proposal = None;
         self.dirty = true;
         self.fresh = true;
@@ -80,15 +98,24 @@ impl ImportPreviewUi {
         *self = ImportPreviewUi::default();
     }
 
-    /// Makes the proposal again when the project or a parameter changed since.
+    /// Reads the file again when a parameter was committed with another value (a plugin's
+    /// import may ask its process), and makes the proposal again when the project changed.
     pub fn refresh(&mut self, session: &Session) {
         let Some(src) = &self.source else { return };
-        if !self.dirty && self.rev == session.history.rev && self.proposal.is_some() {
+        if self.read.is_none() || (self.dirty && self.texts != self.read_with) {
+            self.read = Some(super::plugins_ui::form_args(&src.merger.params, &self.texts).and_then(|args| (src.merger.run)(&src.bytes, &Args(&args))));
+            self.read_with = self.texts.clone();
+            self.proposal = None;
+        }
+        self.dirty = false;
+        if self.rev == session.history.rev && self.proposal.is_some() {
             return;
         }
-        let proposal = super::plugins_ui::form_args(&src.merger.params, &self.texts)
-            .and_then(|args| (src.merger.run)(&src.bytes, &Args(&args)))
-            .and_then(|incoming| interchange::propose(&session.prj, &incoming));
+        let proposal = match &self.read {
+            Some(Ok(incoming)) => interchange::propose(&session.prj, incoming),
+            Some(Err(e)) => Err(e.clone()),
+            None => return,
+        };
         if let Ok(p) = &proposal {
             let ticks: BTreeSet<String> = p.rows.iter().filter(|r| selectable(r)).map(|r| r.key.clone()).collect();
             if self.fresh {
@@ -100,13 +127,12 @@ impl ImportPreviewUi {
         }
         self.proposal = Some(proposal);
         self.rev = session.history.rev;
-        self.dirty = false;
     }
 
     /// Applies the ticked rows as one undo step named `import_into`; gives the message.
     pub fn apply(&mut self, session: &mut Session) -> Result<String, String> {
         let (Some(src), Some(Ok(p))) = (&self.source, &self.proposal) else { return Err(tr("There is nothing to import").to_string()) };
-        if self.dirty || self.rev != session.history.rev {
+        if self.dirty || self.texts != self.read_with || self.rev != session.history.rev {
             return Err(tr("The project changed meanwhile; check the preview again").to_string());
         }
         let chosen = p.only(&self.checked);
@@ -152,12 +178,9 @@ pub fn import_preview_pane(session: &mut Session, st: &mut ImportPreviewUi, ui: 
         return out;
     };
     for (p, t) in src.merger.params.iter().zip(st.texts.iter_mut()) {
-        ui.horizontal(|ui| {
-            ui.label(super::ribbon_ui::humanize(&p.name)).on_hover_text(text(&p.help));
-            if ui.add(egui::TextEdit::singleline(t).hint_text(text(&p.help)).desired_width(240.0)).changed() {
-                st.dirty = true;
-            }
-        });
+        if super::plugins_ui::param_row(ui, p, t) {
+            st.dirty = true;
+        }
     }
     ui.separator();
     match &st.proposal {
@@ -188,10 +211,20 @@ pub fn import_preview_pane(session: &mut Session, st: &mut ImportPreviewUi, ui: 
                     st.checked.clear();
                 }
                 ui.checkbox(&mut st.show_unchanged, tr("Show unchanged"));
+                ui.add(egui::TextEdit::singleline(&mut st.filter).hint_text(tr("Filter")).desired_width(160.0));
             });
+            let filter = st.filter.trim().to_lowercase();
+            let mut rows: Vec<&Row> = p
+                .rows
+                .iter()
+                .filter(|r| st.show_unchanged || r.action != Action::Unchanged || r.records_key)
+                .filter(|r| filter.is_empty() || r.key.to_lowercase().contains(&filter) || r.foreign.to_lowercase().contains(&filter))
+                .collect();
+            // Grouped by what happens to them, in the order of the file within a group.
+            rows.sort_by_key(|r| group(r.action));
             egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(ui.available_height() - 32.0).show(ui, |ui| {
                 egui::Grid::new("import_preview_rows").striped(true).num_columns(4).show(ui, |ui| {
-                    for r in p.rows.iter().filter(|r| st.show_unchanged || r.action != Action::Unchanged || r.records_key) {
+                    for r in rows {
                         let mut on = st.checked.contains(&r.key);
                         if ui.add_enabled(selectable(r), egui::Checkbox::without_text(&mut on)).changed() {
                             if on {
