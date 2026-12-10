@@ -93,6 +93,16 @@ fn a_user_symbol_can_take_every_device_function() {
     assert!(contacts.contains(&"fn.no".to_string()) && contacts.contains(&"fn.main3".to_string()));
     assert!(!contacts.contains(&"fn.fuse".to_string()));
 
+    // Project definitions go by their kind, whatever category they are filed under.
+    let def = |key: &str, category: FnCategory, kind: FnKind| FunctionDef { key: key.into(), name: key.into(), category, kind, ..Default::default() };
+    define(&mut prj, def("user.strip", FnCategory::General, FnKind::Terminal)).unwrap();
+    define(&mut prj, def("user.pin", FnCategory::General, FnKind::PlugPin)).unwrap();
+    define(&mut prj, def("user.aux", FnCategory::Relays, FnKind::No)).unwrap();
+    let device = keys(&prj, 0);
+    assert!(!device.contains(&"user.strip".to_string()) && !device.contains(&"user.pin".to_string()));
+    assert!(device.contains(&"user.aux".to_string()));
+    assert!(keys(&prj, 1).contains(&"user.aux".to_string()));
+
     assign(&mut prj, 7, "fn.fuse").unwrap();
     assert_eq!(of_symbol(&prj, &prj.pages[0].symbols[0]).unwrap().kind, FnKind::Fuse);
     // A built-in symbol of a known kind keeps its own list.
