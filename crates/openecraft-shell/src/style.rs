@@ -93,7 +93,6 @@ impl Level {
 }
 
 /// Relative luminance (WCAG 2.1).
-#[cfg(test)]
 pub fn luminance(c: Color32) -> f32 {
     let ch = |v: u8| {
         let s = v as f32 / 255.0;
@@ -107,11 +106,44 @@ pub fn luminance(c: Color32) -> f32 {
 }
 
 /// Contrast ratio of two colours (1 … 21).
-#[cfg(test)]
 pub fn contrast(a: Color32, b: Color32) -> f32 {
     let (la, lb) = (luminance(a), luminance(b));
     let (hi, lo) = if la > lb { (la, lb) } else { (lb, la) };
     (hi + 0.05) / (lo + 0.05)
+}
+
+/// Normal text of the strongest text contrast: about 10 : 1 against the panel in the
+/// dark theme, 14 : 1 in the light one.
+const STRONG_TEXT: [u8; 2] = [200, 30];
+/// Weak text (hints, group names) at the strongest text contrast, as a share of the
+/// normal text; egui's 0.6 stays at the weakest.
+const STRONG_WEAK_ALPHA: f32 = 0.75;
+
+/// The text colours of a theme made stronger by `amount` (0 egui's colours, 1 the
+/// strongest): normal text lighter in the dark theme and darker in the light one, weak
+/// text following it, so that it stays weaker than the normal text.
+pub fn contrast_visuals(v: &mut egui::Visuals, amount: f32) {
+    let base = if v.dark_mode { egui::Visuals::dark() } else { egui::Visuals::light() };
+    let t = amount.clamp(0.0, 1.0);
+    let from = base.widgets.noninteractive.fg_stroke.color;
+    let to = STRONG_TEXT[usize::from(!v.dark_mode)] as f32;
+    let gray = |c: u8| (c as f32 + (to - c as f32) * t).round() as u8;
+    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(gray(from.r()), gray(from.g()), gray(from.b()));
+    v.weak_text_alpha = base.weak_text_alpha + (STRONG_WEAK_ALPHA - base.weak_text_alpha) * t;
+}
+
+/// Applies the text contrast to both themes.
+pub fn text_contrast(ctx: &egui::Context, amount: f32) {
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        ctx.style_mut_of(theme, |s| contrast_visuals(&mut s.visuals, amount));
+    }
+}
+
+/// Contrast ratio of the normal text against the panel at a text contrast.
+pub fn text_ratio(dark: bool, amount: f32) -> f32 {
+    let mut v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    contrast_visuals(&mut v, amount);
+    contrast(v.text_color(), v.panel_fill)
 }
 
 /// Spacing of the shell (applied once at start).
