@@ -199,3 +199,27 @@ fn a_device_the_file_no_longer_names_is_marked_or_proposed_for_deletion() {
     let again = propose_with(&prj, &device_csv("Kennzeichen;Materialnr\n-K2;101\n", "csv").unwrap(), Some(&scheme(Missing::Leave))).unwrap();
     assert_eq!(again.rows[0].action, Action::Ambiguous, "{again:?}");
 }
+
+#[test]
+fn a_device_named_by_a_harness_or_a_field_accessory_is_not_deleted() {
+    let mut prj = Project::default();
+    let first = device_csv("Kennzeichen;Materialnr\n-K1;100\n-K2;101\n-K3;102\n-K4;103\n", "csv").unwrap();
+    apply(&mut prj, &propose_with(&prj, &first, Some(&scheme(Missing::Leave))).unwrap());
+    // Only in the device list, but named by a harness and by a field accessory.
+    prj.harnesses.push(crate::model::harness::Harness { connections: vec![["-K2:1".into(), "-K9:2".into()]], ..Default::default() });
+    prj.field.accessories.push(crate::model::field::Accessory { at: "-K3".into(), ..Default::default() });
+    prj.sync_device_ids();
+    let p = propose_with(&prj, &device_csv("Kennzeichen;Materialnr\n-K1;100\n", "csv").unwrap(), Some(&scheme(Missing::Delete))).unwrap();
+    let action = |t: &str| p.rows.iter().find(|r| r.key == t).map(|r| r.action);
+    assert_eq!((action("-K2"), action("-K3"), action("-K4")), (Some(Action::Missing), Some(Action::Missing), Some(Action::Delete)), "{p:?}");
+}
+
+#[test]
+fn a_scheme_is_stored_without_its_fields_without_a_column() {
+    let mut prj = Project::default();
+    let mut s = scheme(Missing::Leave);
+    s.fields[0].from.column.clear();
+    put_scheme(&mut prj, s).unwrap();
+    let stored = &prj.integration.import_schemes[0];
+    assert_eq!(stored.fields.iter().map(|f| f.field.as_str()).collect::<Vec<_>>(), ["part"]);
+}
