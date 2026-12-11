@@ -224,3 +224,36 @@ fn a_scheme_is_stored_without_its_fields_without_a_column() {
     let stored = &prj.integration.import_schemes[0];
     assert_eq!(stored.fields.iter().map(|f| f.field.as_str()).collect::<Vec<_>>(), ["part"]);
 }
+
+#[test]
+fn a_device_list_edited_elsewhere_comes_back_by_the_ids_of_the_project() {
+    let mut prj = Project::new_with_id();
+    let first = device_csv("tag;id;description;part\n-K1;4711;Main contactor;3RT2015\n-F1;4712;Breaker;5SY6\n-Q1;;Switch;\n", "csv").unwrap();
+    let proposal = propose(&prj, &first).unwrap();
+    apply(&mut prj, &proposal);
+    let (k1, f1) = (prj.device_id("-K1").unwrap(), prj.device_id("-F1").unwrap());
+    // Exported with the GUIDs of the devices, or with the keys of another system.
+    let list = device_list_csv(&prj, "");
+    assert!(list.starts_with("tag;id;description;part\n-F1;") && list.contains(&format!("-K1;{};Main contactor;3RT2015\n", prj.guid(k1))), "{list}");
+    assert!(device_list_csv(&prj, "csv").contains("-K1;4711;"));
+    assert_eq!(device_list_csv(&prj, OWN), list);
+
+    // Edited elsewhere: a description changed, then -F1 deleted here; a GUID of another project.
+    let edited = list.replace("Main contactor", "Main contactor 24 V") + &format!("-X9;{};Other;\n", openecraft_model::objectid::guid("another", 7));
+    prj.devices.remove("-F1");
+    prj.sync_device_ids();
+    let p = propose(&prj, &device_csv(&edited, OWN).unwrap()).unwrap();
+    let row = |k: &str| p.rows.iter().find(|r| r.key == k).unwrap();
+    assert_eq!((row("-K1").action, row("-K1").matched, row("-K1").object), (Action::Change, Some(Matched::ForeignKey), Some(k1)));
+    assert!(row("-F1").action == Action::Ambiguous && row("-F1").reason.contains("deleted"), "{:?}", row("-F1"));
+    assert_eq!(row("-X9").action, Action::Ambiguous, "an ID of another project is not taken");
+    assert!(p.rows.iter().all(|r| !r.records_key), "the own IDs are no keys to record");
+    let keys = prj.foreign_keys.clone();
+    apply(&mut prj, &p);
+    assert_eq!(prj.devices.get("-K1").unwrap().description, "Main contactor 24 V");
+    assert!(prj.devices.get("-F1").is_none() && prj.foreign_keys == keys && prj.device_id("-F1").is_none_or(|id| id != f1));
+
+    // A project of an older version has no ID: its list has no own IDs to take back.
+    prj.info.id.clear();
+    assert!(device_list_csv(&prj, "").contains("\n-K1;;Main contactor 24 V;"));
+}
