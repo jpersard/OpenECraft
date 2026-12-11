@@ -392,6 +392,9 @@ pub fn import_preview_pane(session: &mut Session, st: &mut ImportPreviewUi, ui: 
             for note in &p.left_out {
                 ui.weak(tr_fmt!("Not imported: {}", note));
             }
+            for note in &p.notes {
+                ui.weak(note);
+            }
             if p.whole {
                 ui.weak(tr("The file is imported as a whole: the rows show what changes."));
             }

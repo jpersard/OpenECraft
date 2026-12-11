@@ -133,6 +133,9 @@ pub struct Proposal {
     pub ignored: BTreeSet<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub left_out: Vec<String>,
+    /// What to know about the import beside its rows, in sentences (not what it leaves out).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     /// The import scheme it was made with; empty: none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub scheme: String,

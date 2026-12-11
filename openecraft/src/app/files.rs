@@ -945,7 +945,7 @@ impl App {
         let name = io::short_name(&loaded.name);
         match self.plugins.merger_for(name).cloned() {
             Some(merger) => self.import_preview.set_file(merger, name, loaded.bytes.clone()),
-            None if name.to_lowercase().ends_with(".aml") => self.import_preview.set_automationml(name, loaded.bytes.clone()),
+            None if name.to_lowercase().ends_with(".aml") && self.plugins.command("import_automationml").is_some() => self.import_preview.set_automationml(name, loaded.bytes.clone()),
             None => return self.notify_error(ctx, tr_fmt!("No import reads {}", name)),
         }
         self.show_pane(Pane::Tool(ToolPane::ImportPreview));

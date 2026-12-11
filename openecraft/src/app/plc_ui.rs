@@ -505,6 +505,7 @@ impl App {
     pub(super) fn plc_file_loaded(&mut self, ctx: &egui::Context, purpose: Purpose, name: &str, text: &str) {
         match purpose {
             // What the file changes is shown first; the preview imports it as one step.
+            Purpose::Aml if self.plugins.command("import_automationml").is_none() => self.notify_error(ctx, tr("The PLC plugin is switched off")),
             Purpose::Aml => {
                 self.import_preview.set_automationml(crate::io::short_name(name), text.as_bytes().to_vec());
                 self.show_pane(Pane::Tool(ToolPane::ImportPreview));

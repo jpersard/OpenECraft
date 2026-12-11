@@ -637,7 +637,8 @@ pub fn propose(prj: &Project, text: &str) -> Result<Proposal, String> {
         let foreign = after.device_id(tag).and_then(|id| after.foreign_keys.foreign(SYSTEM, id)).unwrap_or("").to_string();
         let mut r = row(Kind::PlcModule, tag, &foreign, old.map(json), json(card));
         r.object = prj.device_id(tag);
-        r.records_key = !foreign.is_empty() && prj.foreign_keys.object(SYSTEM, &foreign) != r.object;
+        // Recorded unless the project has this key on this card already.
+        r.records_key = !foreign.is_empty() && (r.object.is_none() || prj.foreign_keys.object(SYSTEM, &foreign) != r.object);
         if r.object.is_some() && prj.foreign_keys.object(SYSTEM, &foreign) == r.object && !foreign.is_empty() {
             r.matched = Some(Matched::ForeignKey);
         }
@@ -645,7 +646,7 @@ pub fn propose(prj: &Project, text: &str) -> Result<Proposal, String> {
     }
     out.rows.retain(|r| r.action != Action::Unchanged || r.records_key);
     if res.recognized > 0 {
-        out.left_out.push(openecraft_i18n::tr_fmt!("{} cards were found by their ID although their device tag changed", res.recognized));
+        out.notes.push(openecraft_i18n::tr_fmt!("{} cards were found by their ID although their device tag changed", res.recognized));
     }
     Ok(out)
 }
