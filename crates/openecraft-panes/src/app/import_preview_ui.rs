@@ -401,6 +401,7 @@ fn scheme_bar(session: &mut Session, st: &mut ImportPreviewUi, ui: &mut egui::Ui
         let label = if st.scheme.is_empty() { tr("New scheme…") } else { tr("Edit scheme…") };
         edit = st.draft.is_none() && ui.button(label).on_hover_text(tr("Which columns of the file hold the device tag, the ID and the fields, and what happens to devices the file no longer names")).clicked();
     });
+    let chose = chosen.is_some();
     if let Some(name) = chosen {
         st.choose_scheme(&name);
         st.draft = None;
@@ -435,7 +436,7 @@ fn scheme_bar(session: &mut Session, st: &mut ImportPreviewUi, ui: &mut egui::Ui
             Err(e) => out.errors.push(e),
         }
     }
-    if save || removed {
+    if chose || save || removed {
         st.refresh(session);
     }
 }

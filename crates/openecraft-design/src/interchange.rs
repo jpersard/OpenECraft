@@ -231,8 +231,10 @@ pub fn check_scheme(s: &ImportScheme) -> Result<(), String> {
     Ok(())
 }
 
-/// Adds the import scheme to the project, or replaces the one of its name.
-pub fn put_scheme(prj: &mut Project, scheme: ImportScheme) -> Result<(), String> {
+/// Adds the import scheme to the project, or replaces the one of its name; fields without a
+/// column are left out.
+pub fn put_scheme(prj: &mut Project, mut scheme: ImportScheme) -> Result<(), String> {
+    scheme.fields.retain(|f| !f.from.is_empty());
     check_scheme(&scheme)?;
     let schemes = &mut prj.integration.import_schemes;
     match schemes.iter_mut().find(|s| s.name == scheme.name) {
@@ -366,20 +368,28 @@ fn missing_rows(prj: &Project, incoming: &Incoming, rule: Missing, out: &mut Pro
     }
 }
 
-/// The device tags used beside the device list: on pages, in the layout, as terminal strips,
-/// plugs, PLC cards and in parked options. Deleting the row of such a device deletes nothing.
+/// The device tags used beside the device list: on pages, in the layout (also as owner), as
+/// terminal strips, plugs, PLC cards, in harnesses, at field accessories and in parked options
+/// (the holders `Project::bind_devices` binds). Deleting the row of such a device deletes nothing.
 fn used_beside_device_list(prj: &Project) -> BTreeSet<&str> {
     let parked = prj.model_options.options.iter().flat_map(|o| &o.parked).flat_map(|p| match &p.item {
         crate::model::options::Item::Symbol(s) => vec![s.tag.as_str()],
         crate::model::options::Item::Page(pg) => pg.symbols.iter().map(|s| s.tag.as_str()).collect(),
         _ => Vec::new(),
     });
+    let harnesses = prj.harnesses.iter().flat_map(|h| {
+        let ends = h.connections.iter().flatten().map(|e| crate::model::device_ref::point_tag(e.as_str()));
+        ends.chain(h.nodes.iter().flat_map(|n| n.connectors.iter().map(|c| c.as_str()))).chain(h.ends.iter().map(|e| e.device.as_str()))
+    });
+    let layout = prj.layout.enclosures.iter().flat_map(|e| e.items.iter().flat_map(|i| [i.tag.as_str(), i.owner_device.as_str()]).chain([e.device_tag.as_str(), e.owner_device.as_str()]));
     prj.pages
         .iter()
         .flat_map(|pg| pg.symbols.iter())
         .map(|s| s.tag.as_str())
         .chain(prj.strips.keys().chain(prj.plugs.keys()).chain(prj.plc_cards.keys()).map(String::as_str))
-        .chain(prj.layout.enclosures.iter().flat_map(|e| e.items.iter().map(|i| i.tag.as_str()).chain([e.device_tag.as_str()])))
+        .chain(layout)
+        .chain(harnesses)
+        .chain(prj.field.accessories.iter().map(|a| a.at.as_str()))
         .chain(parked)
         .collect()
 }
