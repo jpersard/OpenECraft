@@ -140,8 +140,9 @@ pub fn export(prj: &Project, nl: &Netlist) -> String {
                 w.close("InternalElement");
             }
             for m in modules.iter().filter(|m| m.rack == rack) {
-                // A card is a device: its GUID stays when it or its station is renamed.
-                let id = prj.device_id(&m.card).map_or_else(|| guid(&format!("{}/{}", st.name, m.card)), |id| prj.guid(id));
+                // A card is a device: its GUID stays when it or its station is renamed. A project
+                // without an ID keeps the name based one: its GUIDs would be those of every such project.
+                let id = prj.device_id(&m.card).filter(|_| !prj.info.id.is_empty()).map_or_else(|| guid(&format!("{}/{}", st.name, m.card)), |id| prj.guid(id));
                 w.open("InternalElement", &[("ID", &id), ("Name", &m.card)]);
                 attribute(&mut w, "PositionNumber", "xs:int", &m.slot.to_string());
                 if let Some(t) = type_identifier(m.description.as_ref()) {

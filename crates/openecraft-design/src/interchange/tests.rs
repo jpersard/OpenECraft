@@ -253,6 +253,25 @@ fn a_device_list_edited_elsewhere_comes_back_by_the_ids_of_the_project() {
     assert_eq!(prj.devices.get("-K1").unwrap().description, "Main contactor 24 V");
     assert!(prj.devices.get("-F1").is_none() && prj.foreign_keys == keys && prj.device_id("-F1").is_none_or(|id| id != f1));
 
+    // A device drawn without data of its own is listed too; its unchanged row adds none.
+    let s1 = prj.new_id();
+    prj.pages[0].symbols.push(crate::model::SymbolInst { id: s1, sym: "no".into(), tag: "-S1".into(), ..Default::default() });
+    prj.sync_device_ids();
+    let list = device_list_csv(&prj, "");
+    assert!(list.contains(&format!("\n-S1;{};;\n", prj.guid(prj.device_id("-S1").unwrap()))), "{list}");
+    let back = propose(&prj, &device_csv(&list, OWN).unwrap()).unwrap();
+    assert!(!back.changes_anything(), "{back:?}");
+    apply(&mut prj, &back);
+    assert!(prj.devices.get("-S1").is_none(), "no empty device data");
+    // A scheme of the own system finds the devices the edited list no longer names.
+    let mut own = scheme(Missing::Mark);
+    own.system = OWN.into();
+    (own.key.column, own.key.convert, own.id.column) = ("tag".into(), String::new(), "id".into());
+    own.fields.clear();
+    let without_q1: String = list.lines().filter(|l| !l.starts_with("-Q1;")).map(|l| format!("{l}\n")).collect();
+    let marked = propose_with(&prj, &device_csv(&without_q1, OWN).unwrap(), Some(&own)).unwrap();
+    assert_eq!(marked.rows.iter().filter(|r| r.action == Action::Missing).map(|r| r.key.as_str()).collect::<Vec<_>>(), ["-Q1"], "{marked:?}");
+
     // A project of an older version has no ID: its list has no own IDs to take back.
     prj.info.id.clear();
     assert!(device_list_csv(&prj, "").contains("\n-K1;;Main contactor 24 V;"));

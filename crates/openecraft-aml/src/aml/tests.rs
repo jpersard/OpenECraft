@@ -181,6 +181,11 @@ fn the_own_export_of_a_project_finds_its_renamed_cards_without_stored_keys() {
     renamed.info.id = "0190c5d2-1111-7000-8000-000000000002".into();
     renamed.sync_device_ids();
     assert_ne!(export(&renamed, &Netlist::build(&renamed, true)), text, "another project, other IDs");
+    // Without an ID the GUIDs would be those of every such project: the name based ones stay.
+    let mut plain = configured();
+    plain.sync_device_ids();
+    let plain_a1 = plain.device_id("-A1").unwrap();
+    assert!(!export(&plain, &Netlist::build(&plain, true)).contains(&plain.guid(plain_a1)));
 
     openecraft_core::ops::rename_device(&mut prj, "-A1", "-A9");
     prj.sync_device_ids();

@@ -217,15 +217,15 @@ pub fn device_csv(text: &str, system: &str) -> Result<Incoming, String> {
 /// an ID), so that the list can be edited elsewhere and imported again by it.
 pub fn device_list_csv(prj: &Project, system: &str) -> String {
     let system = Some(system.trim()).filter(|s| !s.is_empty()).unwrap_or(OWN);
-    let esc = |s: &str| if s.contains([';', '"', '\n', ',']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
-    let mut tags: Vec<&String> = prj.devices.keys().collect();
+    let esc = |s: &str| if s.contains([';', '"', '\n', '\r', ',']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+    // Every device, also one drawn without data of its own (no row in `devices`).
+    let mut tags: Vec<&str> = prj.device_tags().into_iter().collect();
     tags.sort_by(|a, b| crate::model::natural_cmp(a, b));
     let mut out = String::from("tag;id;description;part\n");
     for tag in tags {
-        let d = &prj.devices[tag.as_str()];
+        let d = prj.devices.get(tag);
         let id = prj.device_id(tag).map(|id| if system == OWN { if prj.info.id.is_empty() { String::new() } else { prj.guid(id) } } else { prj.foreign_keys.foreign(system, id).unwrap_or_default().to_string() }).unwrap_or_default();
-        let part = d.parts.first().map_or("", |p| p.number.as_str());
-        out.push_str(&[esc(tag), esc(&id), esc(&d.description), esc(part)].join(";"));
+        out.push_str(&[esc(tag), esc(&id), esc(&device_field(d, "description")), esc(&device_field(d, "part"))].join(";"));
         out.push('\n');
     }
     out
@@ -460,8 +460,16 @@ fn missing_rows(prj: &Project, incoming: &Incoming, rule: Missing, out: &mut Pro
     let tags: BTreeSet<&str> = incoming.records.iter().map(|r| r.key.trim()).collect();
     let tag_of: std::collections::HashMap<u64, &str> = prj.names.iter().map(|(t, id)| (*id, t.as_str())).collect();
     let used = used_beside_device_list(prj);
-    for k in prj.foreign_keys.of_system(&out.system) {
-        let (foreign, object) = (k.foreign, k.object);
+    // OpenECraft's own IDs are stored nowhere: every device of a project with an ID has one.
+    let keys: Vec<(String, u64)> = if out.system != OWN {
+        prj.foreign_keys.of_system(&out.system).map(|k| (k.foreign.to_string(), k.object)).collect()
+    } else if prj.info.id.is_empty() {
+        Vec::new()
+    } else {
+        prj.names.values().map(|id| (prj.guid(*id), *id)).collect()
+    };
+    for (foreign, object) in &keys {
+        let (foreign, object) = (foreign.as_str(), *object);
         let Some(tag) = tag_of.get(&object).copied() else { continue };
         if named.contains(&object) || foreigns.contains(foreign) || tags.contains(tag) || !prj.devices.contains_key(tag) {
             continue;
@@ -596,7 +604,8 @@ pub fn apply(prj: &mut Project, proposal: &Proposal) {
     for row in proposal.rows.iter().filter(|r| r.action == Action::Delete) {
         prj.devices.remove(&row.key);
     }
-    for row in proposal.rows.iter().filter(|r| matches!(r.action, Action::Add | Action::Change | Action::Unchanged)) {
+    // An unchanged row adds no empty data to a device drawn without any.
+    for row in proposal.rows.iter().filter(|r| matches!(r.action, Action::Add | Action::Change)) {
         let d = prj.devices.entry(row.key.clone()).or_default();
         for c in &row.changes {
             match c.field.as_str() {
