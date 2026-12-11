@@ -102,6 +102,7 @@ Klemmstellen sagt (gebraucht wird eine Klemme mit mehr Anschlusspunkten, eine Br
 oder eine Zwillingsaderendhülse). Das Symbol *Klemme mit vier Anschlusspunkten* hat zwei
 Klemmstellen auf jeder Seite: an jeder ein Leiter, der Klemmenplan nennt beide Leiter
 einer Seite.
+
 **Anschlussbezeichnungen** einer Klemme (z. B. `a` / `b`, `a` … `d` an der Klemme mit
 vier Anschlusspunkten) werden in *Eigenschaften › Anschlusspunkte* eingetragen und an den
 Enden ihrer Zuleitungen gezeichnet, platziert wie die anderer Symbole; in den Berichten

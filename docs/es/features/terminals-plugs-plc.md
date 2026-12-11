@@ -100,6 +100,7 @@ no dice nada de sus bornes (hace falta un borne con más puntos de conexión, un
 una puntera doble). El símbolo *Borna con cuatro puntos de conexión* tiene dos bornes a
 cada lado: un conductor en cada uno, el plano de bornas nombra los dos conductores de un
 lado.
+
 Las **designaciones de los puntos de conexión** de una borna (p. ej. `a` / `b`, `a` … `d` en
 la borna con cuatro puntos de conexión) se introducen en *Propiedades › Puntos de conexión*
 y se dibujan en los extremos de sus conductores, colocadas como las de otros símbolos; en
