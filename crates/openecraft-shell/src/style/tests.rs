@@ -45,6 +45,21 @@ fn no_text_contrast_keeps_the_colours_of_egui() {
         contrast_visuals(&mut v, 0.0);
         assert_eq!(v.text_color(), base.text_color());
         assert_eq!(v.weak_text_color(), base.weak_text_color());
+        assert_eq!(v.widgets.inactive.fg_stroke, base.widgets.inactive.fg_stroke);
+    }
+}
+
+#[test]
+fn the_text_of_buttons_and_text_fields_follows_the_slider_and_stays_stronger_than_labels() {
+    for base in [egui::Visuals::dark(), egui::Visuals::light()] {
+        let mut v = base.clone();
+        contrast_visuals(&mut v, 1.0);
+        let on_panel = |c: Color32| contrast(c, v.panel_fill);
+        let widget = on_panel(v.widgets.inactive.fg_stroke.color);
+        let dark = v.dark_mode;
+        assert!(widget > on_panel(base.widgets.inactive.fg_stroke.color), "dark {dark}");
+        assert!(widget > on_panel(v.text_color()), "dark {dark}: {widget:.2}");
+        assert!(widget < on_panel(v.widgets.hovered.fg_stroke.color), "dark {dark}: {widget:.2}");
     }
 }
 

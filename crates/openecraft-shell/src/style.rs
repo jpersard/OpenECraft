@@ -115,20 +115,26 @@ pub fn contrast(a: Color32, b: Color32) -> f32 {
 /// Normal text of the strongest text contrast: about 10 : 1 against the panel in the
 /// dark theme, 14 : 1 in the light one.
 const STRONG_TEXT: [u8; 2] = [200, 30];
+/// Text of buttons, menus and text fields at the strongest text contrast: stronger than
+/// the normal text, as in egui's colours, and weaker than that of a hovered widget.
+const STRONG_WIDGET_TEXT: [u8; 2] = [230, 20];
 /// Weak text (hints, group names) at the strongest text contrast, as a share of the
 /// normal text; egui's 0.6 stays at the weakest.
 const STRONG_WEAK_ALPHA: f32 = 0.75;
 
 /// The text colours of a theme made stronger by `amount` (0 egui's colours, 1 the
-/// strongest): normal text lighter in the dark theme and darker in the light one, weak
-/// text following it, so that it stays weaker than the normal text.
+/// strongest): normal text and the text of buttons, menus and text fields lighter in the
+/// dark theme and darker in the light one, weak text following it, so that it stays
+/// weaker than the normal text.
 pub fn contrast_visuals(v: &mut egui::Visuals, amount: f32) {
     let base = if v.dark_mode { egui::Visuals::dark() } else { egui::Visuals::light() };
-    let t = amount.clamp(0.0, 1.0);
-    let from = base.widgets.noninteractive.fg_stroke.color;
-    let to = STRONG_TEXT[usize::from(!v.dark_mode)] as f32;
-    let gray = |c: u8| (c as f32 + (to - c as f32) * t).round() as u8;
-    v.widgets.noninteractive.fg_stroke.color = Color32::from_rgb(gray(from.r()), gray(from.g()), gray(from.b()));
+    let (t, theme) = (amount.clamp(0.0, 1.0), usize::from(!v.dark_mode));
+    let towards = |from: Color32, to: u8| {
+        let gray = |c: u8| (c as f32 + (to as f32 - c as f32) * t).round() as u8;
+        Color32::from_rgb(gray(from.r()), gray(from.g()), gray(from.b()))
+    };
+    v.widgets.noninteractive.fg_stroke.color = towards(base.widgets.noninteractive.fg_stroke.color, STRONG_TEXT[theme]);
+    v.widgets.inactive.fg_stroke.color = towards(base.widgets.inactive.fg_stroke.color, STRONG_WIDGET_TEXT[theme]);
     v.weak_text_alpha = base.weak_text_alpha + (STRONG_WEAK_ALPHA - base.weak_text_alpha) * t;
 }
 
