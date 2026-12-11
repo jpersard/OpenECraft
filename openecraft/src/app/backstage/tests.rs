@@ -33,6 +33,12 @@ fn an_export_profile_runs_its_export_with_its_settings_and_is_listed_under_expor
     assert_eq!((lang, args.len(), args["page"].as_str()), (None, 1, Some("1")));
     let wrong = ExportProfile { options: [("colour".to_string(), "x".to_string())].into(), ..page };
     assert!(profile_run(&wrong, &svg).is_err());
+    // A parameter the export needs and the editor does not give comes from the profile.
+    let nailboard = app.plugins.exporter("nailboard").cloned().unwrap();
+    let board = ExportProfile { name: "Board".into(), exporter: "nailboard".into(), ..Default::default() };
+    assert!(profile_run(&board, &nailboard).unwrap_err().contains("harness"));
+    let board = ExportProfile { options: [("harness".to_string(), "-WH1".to_string())].into(), ..board };
+    assert_eq!(profile_run(&board, &nailboard).unwrap().1["harness"], "-WH1");
     // File › Export lists the profiles of the project.
     let mut prj = sample::demo_project();
     prj.integration.export_profiles.push(p);

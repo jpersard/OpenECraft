@@ -246,13 +246,17 @@ impl App {
     }
 }
 
-
 /// The language and the arguments an export runs with by a profile: its parameters, and
-/// its characters if the export writes names in those of its target.
+/// its characters if the export writes names in those of its target. A parameter the
+/// export needs comes from the profile, except the page and the file name, which the
+/// editor gives.
 pub(super) fn profile_run<'a>(p: &'a openecraft_core::model::integration::ExportProfile, e: &openecraft_api::Exporter) -> Result<(Option<&'a str>, Map<String, serde_json::Value>), String> {
     let mut args = openecraft_core::interchange::profile_args(p, &e.params)?;
     if e.accepts.is_none() {
         args.remove(openecraft_core::interchange::CHARSET);
+    }
+    if let Some(q) = e.params.iter().find(|q| q.required && q.name != "page" && q.name != "file" && !args.contains_key(q.name.as_ref())) {
+        return Err(tr_fmt!("Missing parameter: {}", q.name));
     }
     Ok((Some(p.language.as_str()).filter(|l| !l.is_empty()), args))
 }
